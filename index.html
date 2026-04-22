@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<!-- Run: python3 -m http.server 8000, then open http://localhost:8000 -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VC Trends Q1 2026</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+      color: #1e293b;
+      line-height: 1.6;
+    }
+
+    header {
+      background: #fff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 2rem 2rem 1.5rem;
+      text-align: center;
+    }
+    .header-title-row { display: inline-flex; align-items: center; gap: 0.75rem; }
+    header h1 { font-size: 2.6rem; font-weight: 700; color: #0f172a; }
+    .wsj-pill {
+      display: inline-block;
+      background: #3b4fd8;
+      color: #fff;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 0.35rem 0.8rem;
+      border-radius: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    header p { margin-top: 0.4rem; color: #64748b; font-size: 0.95rem; max-width: 720px; margin-left: auto; margin-right: auto; }
+
+    main { padding: 2rem; max-width: 1200px; margin: 0 auto; }
+
+    section { margin-bottom: 3rem; }
+    section h2 {
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: #334155;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 0.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    /* Stat cards */
+    #headline-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+    }
+    .stat-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 1.25rem 1.5rem;
+    }
+    .stat-card .label { font-size: 0.8rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-card .value { font-size: 2rem; font-weight: 700; color: #0f172a; margin: 0.25rem 0; }
+    .stat-card .delta { font-size: 0.85rem; }
+    .stat-card .deltas { display: flex; gap: 0.75rem; font-size: 0.85rem; }
+    .delta.positive { color: #16a34a; }
+    .delta.negative { color: #dc2626; }
+    .delta.neutral  { color: #94a3b8; }
+
+    /* Charts */
+    .chart-wrap {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 1.25rem;
+      position: relative;
+    }
+    .chart-wrap canvas { display: block; }
+    .chart-wrap[data-source]::after {
+      content: "Source: " attr(data-source);
+      display: block;
+      font-size: 0.72rem;
+      color: #94a3b8;
+      margin-top: 0.6rem;
+      text-align: left;
+    }
+
+    /* Annotation callout note */
+    .chart-note {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      margin-top: 0.6rem;
+    }
+
+    /* Sector tabs */
+    .tab-bar { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+    .tab-btn {
+      padding: 0.4rem 1rem;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+      background: transparent;
+      color: #64748b;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: background 0.15s, color 0.15s;
+    }
+    .tab-btn.active { background: #3b4fd8; border-color: #3b4fd8; color: #fff; }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    thead th {
+      background: #f1f5f9;
+      color: #94a3b8;
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 0.75rem;
+      letter-spacing: 0.05em;
+      padding: 0.65rem 1rem;
+      text-align: left;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    tbody tr { border-bottom: 1px solid #f1f5f9; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody td { padding: 0.65rem 1rem; color: #1e293b; }
+    tbody tr:hover { background: #f8fafc; }
+
+    /* Exit tabs */
+    .exit-tab-bar { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+    .exit-tab-btn {
+      padding: 0.4rem 1rem;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+      background: transparent;
+      color: #64748b;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .exit-tab-btn.active { background: #3b4fd8; border-color: #3b4fd8; color: #fff; }
+    .exit-tab-panel { display: none; }
+    .exit-tab-panel.active { display: block; }
+
+    /* Grouped sections (Deals, Exits) */
+    .grouped-section {
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 1.5rem 1.75rem 1.75rem;
+      margin-bottom: 2rem;
+    }
+    .section-title-block { margin-bottom: 1.25rem; }
+    .section-subtitle { font-size: 0.8rem; color: #94a3b8; }
+    .caplight-link { color: #3b4fd8; text-decoration: none; }
+    .caplight-link:hover { text-decoration: underline; }
+
+    .grouped-section h2.section-title {
+      font-size: 1rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #3b4fd8;
+      border-bottom: none;
+      padding-bottom: 0;
+      margin-bottom: 0.2rem;
+    }
+    .section-body {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+    .subsection h3 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 1rem;
+    }
+    .subsection .chart-wrap { margin-bottom: 1rem; }
+    .subsection .table-wrap {
+      max-height: 260px;
+      overflow-y: auto;
+    }
+
+    /* Caplight logo bar */
+    .caplight-logo-bar { display: flex; gap: 1rem; align-items: center; margin-bottom: 0.75rem; min-height: 28px; }
+    .company-logo-badge { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: #334155; font-weight: 500; }
+    .company-logo-badge img { width: 20px; height: 20px; object-fit: contain; border-radius: 4px; }
+    .company-logo-badge .logo-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+    /* Toggle */
+    .toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      font-size: 0.82rem;
+      color: #64748b;
+      user-select: none;
+    }
+    .toggle-label input[type="checkbox"] { accent-color: #3b4fd8; width: 14px; height: 14px; cursor: pointer; }
+
+    /* Exit stats grid */
+    .exit-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .exit-stat-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+    }
+    .exit-stat-card .label { font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem; }
+    .exit-stat-card .value { font-size: 1.4rem; font-weight: 700; color: #0f172a; margin-bottom: 0.25rem; }
+    .exit-stat-card .deltas { display: flex; gap: 0.75rem; font-size: 0.78rem; }
+
+    /* Two-column layout */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      margin-bottom: 3rem;
+    }
+    .two-col section { margin-bottom: 0; }
+    @media (max-width: 768px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    /* Subsection header with inline control */
+    .subsection-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+    }
+    .subsection-header h3 { margin-bottom: 0; }
+    .caplight-select {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      color: #1e293b;
+      border-radius: 6px;
+      padding: 0.3rem 0.6rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .caplight-select:focus { outline: none; border-color: #3b4fd8; }
+
+    /* Footnotes */
+    .footnote { font-size: 0.78rem; color: #94a3b8; margin-top: 0.75rem; }
+
+    /* Loading / error */
+    #loading {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 60vh;
+      gap: 1rem;
+      color: #94a3b8;
+    }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid #e2e8f0;
+      border-top-color: #3b4fd8;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #error-msg {
+      display: none;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      border-radius: 8px;
+      padding: 1rem 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    #app { display: none; }
+
+    footer {
+      text-align: center;
+      padding: 2rem;
+      color: #94a3b8;
+      font-size: 0.8rem;
+      border-top: 1px solid #e2e8f0;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-title-row">
+    <span class="wsj-pill">WSJ Pro</span>
+    <h1>Venture Capital Trends</h1>
+  </div>
+  <p>Global venture capital funding, deal activity, sector breakdowns, and exit trends through Q1 2026.</p>
+</header>
+
+<main>
+  <div id="loading">
+    <div class="spinner"></div>
+    <span>Loading data…</span>
+  </div>
+
+  <div id="error-msg"></div>
+
+  <div id="app">
+    <!-- Section 1: Headline Stats -->
+    <section>
+      <h2>Q1 2026 Headline Stats</h2>
+      <div id="headline-stats"></div>
+    </section>
+
+    <!-- Sections 2 & 3: Global + US side by side -->
+    <div class="two-col">
+      <section>
+        <h2>Global Market Trend</h2>
+        <div class="chart-wrap" data-source="CB Insights">
+          <canvas id="global-chart"></canvas>
+        </div>
+      </section>
+
+      <section>
+        <h2>US Market Spotlight</h2>
+        <div class="chart-wrap" data-source="CB Insights">
+          <canvas id="us-chart"></canvas>
+        </div>
+      </section>
+    </div>
+
+    <!-- Exits section: Exit trend chart + Top exits table -->
+    <section class="grouped-section">
+      <h2 class="section-title">Exits</h2>
+      <div class="section-body">
+        <div class="subsection">
+          <div class="subsection-header">
+            <h3>Exit Market Trends</h3>
+            <label class="toggle-label">
+              <input type="checkbox" id="secondaries-toggle" checked>
+              <span class="toggle-text">Secondaries included</span>
+            </label>
+          </div>
+          <div id="exit-stats" class="exit-stats-grid"></div>
+          <div class="chart-wrap" data-source="CB Insights; Caplight (Secondaries)">
+            <canvas id="exits-chart"></canvas>
+          </div>
+        </div>
+
+        <div class="subsection">
+          <h3>Top Exits — Q1 2026</h3>
+          <div class="exit-tab-bar">
+            <button class="exit-tab-btn active" data-exit="ma">M&amp;A</button>
+            <button class="exit-tab-btn" data-exit="ipo">IPO</button>
+            <button class="exit-tab-btn" data-exit="spac">SPAC</button>
+          </div>
+          <div id="exit-panel-ma" class="exit-tab-panel active">
+            <div class="table-wrap"><table><thead><tr><th>#</th><th>Company</th><th>Valuation</th><th>Industry</th><th>Country</th></tr></thead><tbody id="exits-ma-tbody"></tbody></table></div>
+          </div>
+          <div id="exit-panel-ipo" class="exit-tab-panel">
+            <div class="table-wrap"><table><thead><tr><th>#</th><th>Company</th><th>Valuation</th><th>Industry</th><th>Country</th></tr></thead><tbody id="exits-ipo-tbody"></tbody></table></div>
+          </div>
+          <div id="exit-panel-spac" class="exit-tab-panel">
+            <div class="table-wrap"><table><thead><tr><th>#</th><th>Company</th><th>Valuation</th><th>Industry</th><th>Country</th></tr></thead><tbody id="exits-spac-tbody"></tbody></table></div>
+          </div>
+          <p class="footnote">Table shows top exits by valuation only. Full Q1 2026 counts: 111 IPO, 2,520 M&A, 5 SPAC.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Caplight section -->
+    <section class="grouped-section">
+      <div class="section-title-block">
+        <h2 class="section-title">Secondary Market Trading Activity</h2>
+        <span class="section-subtitle">Presented by <a href="https://caplight.com" target="_blank" rel="noopener" class="caplight-link">Caplight</a></span>
+      </div>
+      <div class="section-body">
+
+        <div class="subsection">
+          <h3>Closed Trade Activity</h3>
+          <div id="caplight-stats" style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-bottom:1rem;"></div>
+          <div class="chart-wrap" data-source="Caplight">
+            <canvas id="caplight-trades-chart"></canvas>
+          </div>
+        </div>
+
+        <div class="subsection">
+          <div class="subsection-header">
+            <h3>Cumulative Growth</h3>
+            <div style="display:flex;gap:0.5rem;align-items:center;">
+              <select id="caplight-period-select" class="caplight-select"></select>
+              <select id="caplight-company-select" class="caplight-select"></select>
+              <span style="color:#94a3b8;font-size:0.8rem;">vs.</span>
+              <select id="caplight-company2-select" class="caplight-select"></select>
+            </div>
+          </div>
+          <div id="caplight-logo-bar" class="caplight-logo-bar"></div>
+          <div class="chart-wrap" data-source="Caplight">
+            <canvas id="caplight-growth-chart"></canvas>
+          </div>
+          <p class="chart-note">Price return indexed to 0% from first trading day of selected period. Caplight Top 20 shown as benchmark.</p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Deals section: Sector Spotlights + Top Deals -->
+    <section class="grouped-section">
+      <h2 class="section-title">Sector Trends</h2>
+      <div class="section-body">
+        <div class="subsection">
+          <div class="tab-bar">
+            <button class="tab-btn active" data-sector="ai">AI</button>
+            <button class="tab-btn" data-sector="fintech">Fintech</button>
+            <button class="tab-btn" data-sector="healthtech">Health Tech</button>
+          </div>
+          <div class="chart-wrap" data-source="CB Insights">
+            <canvas id="sector-chart"></canvas>
+          </div>
+          <p class="chart-note" id="sector-note"></p>
+        </div>
+
+        <div class="subsection">
+          <h3>Top Deals — Q1 2026</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Company</th>
+                  <th>Round</th>
+                  <th>Valuation</th>
+                  <th>Country</th>
+                  <th>Industry</th>
+                </tr>
+              </thead>
+              <tbody id="deals-tbody"></tbody>
+            </table>
+          </div>
+          <p class="footnote">† xAI appears in both this table (Q1 2026 funding round) and the M&A exits table (Q1 2026 acquisition). These are two separate events.</p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<footer>
+  Data: PitchBook via VC Trends Q1 2026 export. Caplight Top 20 private market index data via Caplight/WSJ.
+</footer>
+
+<script>
+// ── Constants ──────────────────────────────────────────────────────────────
+const CSV_DIR = 'output2026 Q1_NEW/';
+const JSONS = {
+  caplightGrowth: 'caplight_growth.json',
+  caplightTrades: 'caplight_trades.json',
+};
+const CSVS = {
+  global:     CSV_DIR + 'Global Dollars & DealsInvestmentTrendsChartsQuarterlyFunding&Deals.csv',
+  us:         CSV_DIR + 'US Dollars & DealsUSTrendsChartsQuarterlyFunding&Deals.csv',
+  ai:         CSV_DIR + 'Sector Breakdowns - AIAIChartsQuarterlyEquityFunding&Deals.csv',
+  fintech:    CSV_DIR + 'Sector Breakdowns - FintechFintechChartsQuarterlyFunding&Deals.csv',
+  healthtech: CSV_DIR + 'Sector Breakdowns - Health TechDigitalHealthChartsQuarterlyFunding&Deals.csv',
+  exits:      CSV_DIR + 'Global ExitsExitTrendsChartsQuarterlyExits.csv',
+  deals:      CSV_DIR + 'VC ED Data Form - DealsInvestmentTrendsTablesCurrentQuarterTopEquityDeals.csv',
+  exitsTable: CSV_DIR + 'VC GE Exit Trend TablesExitTrendTables.csv',
+};
+
+// ── Utilities ──────────────────────────────────────────────────────────────
+
+function parseTransposedCSV(text) {
+  const result = Papa.parse(text, { header: false, skipEmptyLines: true });
+  const rows = result.data;
+  // rows[0] = year row  (first cell is "nan")
+  // rows[1] = quarter row (first cell is "nan")
+  // rows[2+] = metric rows
+  const years    = rows[0].slice(1);
+  const quarters = rows[1].slice(1);
+  const periods  = years.map((y, i) => `${quarters[i]} ${y}`);
+
+  const metrics = {};
+  for (let r = 2; r < rows.length; r++) {
+    const name   = rows[r][0];
+    const values = rows[r].slice(1).map(Number);
+    metrics[name] = values;
+  }
+  return { periods, metrics };
+}
+
+function formatDollars(valueMillion) {
+  if (valueMillion >= 1000) {
+    return '$' + (valueMillion / 1000).toFixed(1) + 'B';
+  }
+  return '$' + valueMillion.toFixed(0) + 'M';
+}
+
+function formatValuation(rawString) {
+  if (!rawString || rawString.toString().trim().toUpperCase() === 'N/A') return '—';
+  const n = parseFloat(rawString);
+  if (isNaN(n)) return '—';
+  return formatDollars(n);
+}
+
+function calcQoQ(current, previous) {
+  if (!previous) return 'N/A';
+  const pct = ((current - previous) / previous) * 100;
+  const sign = pct >= 0 ? '+' : '';
+  return sign + pct.toFixed(1) + '%';
+}
+
+// ── Chart factories ────────────────────────────────────────────────────────
+
+const CHART_DEFAULTS = {
+  color: '#64748b',
+  gridColor: '#e2e8f0',
+  barColor: '#3b4fd8',
+  lineColor: '#f59e0b',
+};
+
+function makeDualAxisChart(canvasId, periods, barData, lineData, opts = {}) {
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  const plugins = {};
+
+  return new Chart(ctx, {
+    data: {
+      labels: periods,
+      datasets: [
+        {
+          type: 'bar',
+          label: opts.barLabel || 'Funding ($B)',
+          data: barData,
+          backgroundColor: CHART_DEFAULTS.barColor,
+          borderRadius: 3,
+          yAxisID: 'yBar',
+          order: 2,
+        },
+        {
+          type: 'line',
+          label: opts.lineLabel || 'Deals',
+          data: lineData,
+          borderColor: CHART_DEFAULTS.lineColor,
+          backgroundColor: CHART_DEFAULTS.lineColor,
+          pointBackgroundColor: CHART_DEFAULTS.lineColor,
+          borderWidth: 2,
+          pointRadius: 3,
+          tension: 0.3,
+          yAxisID: 'yLine',
+          order: 1,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#64748b', boxWidth: 12, boxHeight: 12, usePointStyle: false } },
+        tooltip: { backgroundColor: '#1a1d27', borderColor: '#2d3148', borderWidth: 1, titleColor: '#e2e8f0', bodyColor: '#94a3b8' },
+        ...plugins,
+      },
+      scales: {
+        x: {
+          ticks: { color: '#64748b', maxRotation: 45 },
+          grid: { color: CHART_DEFAULTS.gridColor },
+        },
+        yBar: {
+          type: 'linear',
+          position: 'left',
+          title: { display: true, text: opts.barLabel || 'Funding ($B)', color: '#64748b', font: { size: 11 } },
+          ticks: { color: '#64748b' },
+          grid: { color: CHART_DEFAULTS.gridColor },
+        },
+        yLine: {
+          type: 'linear',
+          position: 'right',
+          title: { display: true, text: opts.lineLabel || 'Deal Count', color: '#64748b', font: { size: 11 } },
+          ticks: { color: '#64748b' },
+          grid: { drawOnChartArea: false },
+        },
+      },
+    },
+  });
+}
+
+function makeStackedBarChart(canvasId, periods, datasets) {
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  return new Chart(ctx, {
+    type: 'bar',
+    data: { labels: periods, datasets },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#64748b', boxWidth: 12, boxHeight: 12, usePointStyle: false } },
+        tooltip: { backgroundColor: '#1a1d27', borderColor: '#2d3148', borderWidth: 1, titleColor: '#e2e8f0', bodyColor: '#94a3b8' },
+      },
+      scales: {
+        x: {
+          stacked: true,
+          ticks: { color: '#64748b', maxRotation: 45 },
+          grid: { color: CHART_DEFAULTS.gridColor },
+        },
+        y: {
+          stacked: true,
+          ticks: { color: '#64748b' },
+          grid: { color: CHART_DEFAULTS.gridColor },
+        },
+      },
+    },
+  });
+}
+
+// ── Data loading ───────────────────────────────────────────────────────────
+
+async function fetchCSV(path) {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(`Failed to fetch ${path} (${res.status})`);
+  return res.text();
+}
+
+async function fetchJSON(path) {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(`Failed to fetch ${path} (${res.status})`);
+  return res.json();
+}
+
+async function init() {
+  const loadingEl = document.getElementById('loading');
+  const errorEl   = document.getElementById('error-msg');
+  const appEl     = document.getElementById('app');
+
+  try {
+    const [
+      globalText,
+      usText,
+      aiText,
+      fintechText,
+      healthtechText,
+      exitsText,
+      dealsText,
+      exitsTableText,
+      caplightGrowth,
+      caplightTrades,
+    ] = await Promise.all([
+      fetchCSV(CSVS.global),
+      fetchCSV(CSVS.us),
+      fetchCSV(CSVS.ai),
+      fetchCSV(CSVS.fintech),
+      fetchCSV(CSVS.healthtech),
+      fetchCSV(CSVS.exits),
+      fetchCSV(CSVS.deals),
+      fetchCSV(CSVS.exitsTable),
+      fetchJSON(JSONS.caplightGrowth),
+      fetchJSON(JSONS.caplightTrades),
+    ]);
+
+    const globalData     = parseTransposedCSV(globalText);
+    const usData         = parseTransposedCSV(usText);
+    const aiData         = parseTransposedCSV(aiText);
+    const fintechData    = parseTransposedCSV(fintechText);
+    const healthtechData = parseTransposedCSV(healthtechText);
+    const exitsData      = parseTransposedCSV(exitsText);
+    const dealsRows      = Papa.parse(dealsText,      { header: true,  skipEmptyLines: true }).data;
+    const exitsTableRows = Papa.parse(exitsTableText, { header: true,  skipEmptyLines: true }).data;
+
+    loadingEl.style.display = 'none';
+    appEl.style.display = 'block';
+
+    renderHeadlineStats(globalData, usData, exitsData);
+    renderGlobalChart(globalData);
+    renderUSChart(usData);
+    renderSectorCharts({ ai: aiData, fintech: fintechData, healthtech: healthtechData });
+    renderDealsTable(dealsRows);
+    renderExitStats(exitsData, caplightTrades);
+    renderExitsChart(exitsData, caplightTrades);
+    renderExitsTables(exitsTableRows);
+    renderCaplightGrowth(caplightGrowth);
+    renderCaplightTrades(caplightTrades);
+
+  } catch (err) {
+    loadingEl.style.display = 'none';
+    errorEl.style.display = 'block';
+    errorEl.textContent = 'Error: ' + err.message + '. Make sure you are running: python3 -m http.server 8000';
+    console.error(err);
+  }
+}
+
+// ── Section renderers (Phase 3–7, implemented progressively) ──────────────
+
+function renderHeadlineStats(globalData, usData, exitsData) {
+  const gFunding  = globalData.metrics['Funding'];
+  const gDeals    = globalData.metrics['Deals'];
+  const usFunding = usData.metrics['Funding'];
+  const ipo  = exitsData.metrics['IPO'];
+  const ma   = exitsData.metrics['M&A'];
+  const spac = exitsData.metrics['SPAC'];
+
+  const curr = gFunding.length - 1;  // index 9 = Q1 2026
+  const qoqP = curr - 1;             // index 8 = Q4 2025
+  const yoyP = curr - 4;             // index 5 = Q1 2025
+
+  const totalExitsCurr = ipo[curr] + ma[curr] + spac[curr];
+  const totalExitsQoQ  = ipo[qoqP] + ma[qoqP] + spac[qoqP];
+  const totalExitsYoY  = ipo[yoyP] + ma[yoyP] + spac[yoyP];
+
+  const stats = [
+    {
+      label: 'Global Funding',
+      value: formatDollars(gFunding[curr]),
+      qoq: calcQoQ(gFunding[curr], gFunding[qoqP]),
+      yoy: calcQoQ(gFunding[curr], gFunding[yoyP]),
+    },
+    {
+      label: 'Global Deal Count',
+      value: Number(gDeals[curr]).toLocaleString(),
+      qoq: calcQoQ(gDeals[curr], gDeals[qoqP]),
+      yoy: calcQoQ(gDeals[curr], gDeals[yoyP]),
+    },
+    {
+      label: 'US Funding',
+      value: formatDollars(usFunding[curr]),
+      qoq: calcQoQ(usFunding[curr], usFunding[qoqP]),
+      yoy: calcQoQ(usFunding[curr], usFunding[yoyP]),
+    },
+    {
+      label: 'Total Exits',
+      value: Number(totalExitsCurr).toLocaleString(),
+      qoq: calcQoQ(totalExitsCurr, totalExitsQoQ),
+      yoy: calcQoQ(totalExitsCurr, totalExitsYoY),
+    },
+  ];
+
+  function deltaClass(str) {
+    const n = parseFloat(str);
+    return isNaN(n) ? 'neutral' : n >= 0 ? 'positive' : 'negative';
+  }
+
+  document.getElementById('headline-stats').innerHTML = stats.map(s => `
+    <div class="stat-card">
+      <div class="label">${s.label}</div>
+      <div class="value">${s.value}</div>
+      <div class="deltas">
+        <span class="delta ${deltaClass(s.qoq)}">QoQ: ${s.qoq}</span>
+        <span class="delta ${deltaClass(s.yoy)}">YoY: ${s.yoy}</span>
+      </div>
+    </div>`).join('');
+}
+
+function renderGlobalChart(data) {
+  makeDualAxisChart(
+    'global-chart',
+    data.periods,
+    data.metrics['Funding'],
+    data.metrics['Deals'],
+    { barLabel: 'Funding ($B)', lineLabel: 'Deal Count' }
+  );
+}
+
+function renderUSChart(data) {
+  makeDualAxisChart(
+    'us-chart',
+    data.periods,
+    data.metrics['Funding'],
+    data.metrics['Deals'],
+    { barLabel: 'Funding ($B)', lineLabel: 'Deal Count' }
+  );
+}
+
+let sectorChartInstance = null;
+const sectorDataMap = {};
+
+function renderSectorCharts(allData) {
+  sectorDataMap.ai         = allData.ai;
+  sectorDataMap.fintech    = allData.fintech;
+  sectorDataMap.healthtech = allData.healthtech;
+
+  const sectorNotes = {
+    ai:         '* Q1 2026 AI funding ($226.2B) driven by OpenAI ($122B) and Anthropic ($30B). Deal count did not spike — anomaly is entirely in average deal size.',
+    fintech:    'Fintech deal count has nearly halved from peak (1,411 Q1 2024 → 762 Q1 2026). Funding pulled back to $12.1B after Q4 2025 high of $19.3B.',
+    healthtech: 'Health Tech is the most stable sector — funding range $3.9B–$7.4B across the full period, no dramatic distortions.',
+  };
+
+  function switchSector(key) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.sector === key));
+    document.getElementById('sector-note').textContent = sectorNotes[key];
+
+    if (sectorChartInstance) {
+      sectorChartInstance.destroy();
+      sectorChartInstance = null;
+    }
+
+    const data = sectorDataMap[key];
+    sectorChartInstance = makeDualAxisChart(
+      'sector-chart',
+      data.periods,
+      data.metrics['Funding'],
+      data.metrics['Deals'],
+      { barLabel: 'Funding ($B)', lineLabel: 'Deal Count' }
+    );
+  }
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchSector(btn.dataset.sector));
+  });
+
+  switchSector('ai');
+}
+
+function renderDealsTable(rows) {
+  const tbody = document.getElementById('deals-tbody');
+  tbody.innerHTML = rows.map((r, i) => `
+    <tr>
+      <td>${i + 1}</td>
+      <td>${r['Company']}</td>
+      <td>${formatValuation(r['Round Amount'])}</td>
+      <td>${formatValuation(r['Round Valuation'])}</td>
+      <td>${r['Country']}</td>
+      <td>${r['Industry']}</td>
+    </tr>`).join('');
+}
+
+function renderExitStats(data, tradesData) {
+  const curr = 9, qoqPrev = 8, yoyPrev = 5;
+
+  function deltaClass(str) {
+    const n = parseFloat(str);
+    return isNaN(n) ? 'neutral' : n >= 0 ? 'positive' : 'negative';
+  }
+
+  function makeCard(label, value, qoq, yoy) {
+    return `
+      <div class="exit-stat-card">
+        <div class="label">${label}</div>
+        <div class="value">${value}</div>
+        <div class="deltas">
+          <span class="delta ${deltaClass(qoq)}">QoQ: ${qoq}</span>
+          <span class="delta ${deltaClass(yoy)}">YoY: ${yoy}</span>
+        </div>
+      </div>`;
+  }
+
+  const types = [
+    { key: 'IPO', label: 'IPO' },
+    { key: 'M&A', label: 'M&A' },
+    { key: 'SPAC', label: 'SPAC' },
+  ];
+
+  let html = types.map(({ key, label }) => {
+    const s = data.metrics[key];
+    return makeCard(label, Number(s[curr]).toLocaleString(),
+      calcQoQ(s[curr], s[qoqPrev]), calcQoQ(s[curr], s[yoyPrev]));
+  }).join('');
+
+  // Secondaries: tradesData quarters = [Q1 2025, Q2 2025, Q3 2025, Q4 2025, Q1 2026]
+  // curr=4, qoqPrev=3, yoyPrev=0
+  const tCurr = tradesData.trades[4];
+  const tQoQ  = tradesData.trades[3];
+  const tYoY  = tradesData.trades[0];
+  html += makeCard('Secondaries', Number(tCurr).toLocaleString(),
+    calcQoQ(tCurr, tQoQ), calcQoQ(tCurr, tYoY));
+
+  document.getElementById('exit-stats').innerHTML = html;
+
+  // Update grid to fit 4 cards
+  document.getElementById('exit-stats').style.gridTemplateColumns = 'repeat(4, 1fr)';
+}
+
+function renderExitsChart(data, tradesData) {
+  const colors = { IPO: '#3b4fd8', 'M&A': '#10b981', SPAC: '#f59e0b', Secondaries: '#a855f7' };
+
+  // Pad secondaries to match the 10-period exits timeline.
+  // Exits periods: Q4 2023 … Q1 2026 (10 quarters). Trades data starts Q1 2025 (index 5).
+  const secondariesPadded = [null, null, null, null, null, ...tradesData.trades];
+
+  function buildDatasets(includeSecondaries) {
+    const ds = ['IPO', 'M&A', 'SPAC'].map(key => ({
+      label: key,
+      data: data.metrics[key],
+      backgroundColor: colors[key],
+      borderRadius: 2,
+    }));
+    if (includeSecondaries) {
+      ds.push({
+        label: 'Secondaries',
+        data: secondariesPadded,
+        backgroundColor: colors.Secondaries,
+        borderRadius: 2,
+      });
+    }
+    return ds;
+  }
+
+  const chart = makeStackedBarChart('exits-chart', data.periods, buildDatasets(true));
+
+  document.getElementById('secondaries-toggle').addEventListener('change', e => {
+    chart.data.datasets = buildDatasets(e.target.checked);
+    chart.update();
+  });
+}
+
+function renderExitsTables(rows) {
+  const byType = { ma: [], ipo: [], spac: [] };
+  rows.forEach(r => {
+    const t = (r['Type'] || '').trim();
+    if (t === 'M&A') byType.ma.push(r);
+    else if (t === 'IPO') byType.ipo.push(r);
+    else if (t === 'SPAC') byType.spac.push(r);
+  });
+
+  function renderTable(tbodyId, data) {
+    document.getElementById(tbodyId).innerHTML = data.map((r, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td>${r['Company']}</td>
+        <td>${formatValuation(r['Round Valuation'])}</td>
+        <td>${r['Industry']}</td>
+        <td>${r['Country']}</td>
+      </tr>`).join('');
+  }
+
+  renderTable('exits-ma-tbody',   byType.ma);
+  renderTable('exits-ipo-tbody',  byType.ipo);
+  renderTable('exits-spac-tbody', byType.spac);
+
+  document.querySelectorAll('.exit-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.exit;
+      document.querySelectorAll('.exit-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.exit-tab-panel').forEach(p => p.classList.toggle('active', p.id === `exit-panel-${key}`));
+    });
+  });
+}
+
+function renderCaplightGrowth(data) {
+  const BENCHMARK = 'Caplight Top 20';
+  const companies = data.companies.filter(c => c !== BENCHMARK);
+
+  const LOGOS = {
+    'Caplight Top 20': 'https://www.google.com/s2/favicons?domain=caplight.com&sz=64',
+    'OpenAI':          'https://www.google.com/s2/favicons?domain=openai.com&sz=64',
+    'SpaceX':          'https://www.google.com/s2/favicons?domain=spacex.com&sz=64',
+    'Anthropic':       'https://www.google.com/s2/favicons?domain=anthropic.com&sz=64',
+    'ByteDance':       'https://upload.wikimedia.org/wikipedia/commons/0/07/ByteDance_logo_English.svg',
+    'Stripe':          'https://www.google.com/s2/favicons?domain=stripe.com&sz=64',
+    'Databricks':      'https://www.google.com/s2/favicons?domain=databricks.com&sz=64',
+  };
+
+  function updateLogoBar(company1, company2) {
+    const bar = document.getElementById('caplight-logo-bar');
+    const active = [company1, company2].filter(Boolean);
+    bar.innerHTML = active.map((c, i) => {
+      const color = i === 0 && c !== BENCHMARK ? COMPANY_COLORS[0]
+                  : i === 1 ? COMPANY_COLORS[1]
+                  : '#64748b';
+      const logoUrl = LOGOS[c];
+      const imgOrDot = logoUrl
+        ? `<img src="${logoUrl}" alt="${c}">`
+        : `<span class="logo-dot" style="background:${color};"></span>`;
+      return `<span class="company-logo-badge">${imgOrDot}<span>${c}</span></span>`;
+    }).join('');
+  }
+
+  const PERIODS = [
+    { label: 'Q1 2026',      start: '2026-01-01', end: '2026-03-31' },
+    { label: 'Q4 2025',      start: '2025-10-01', end: '2025-12-31' },
+    { label: 'Q3 2025',      start: '2025-07-01', end: '2025-09-30' },
+    { label: 'Q2 2025',      start: '2025-04-01', end: '2025-06-30' },
+    { label: 'Q1 2025',      start: '2025-01-01', end: '2025-03-31' },
+    { label: 'Full Period',  start: '2025-01-01', end: '2026-03-31' },
+  ];
+
+  const periodSelect   = document.getElementById('caplight-period-select');
+  const companySelect  = document.getElementById('caplight-company-select');
+  const company2Select = document.getElementById('caplight-company2-select');
+
+  PERIODS.forEach(p => {
+    const opt = document.createElement('option');
+    opt.value = p.label;
+    opt.textContent = p.label;
+    periodSelect.appendChild(opt);
+  });
+
+  [BENCHMARK, ...companies].forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c;
+    opt.textContent = c;
+    companySelect.appendChild(opt);
+  });
+
+  // Second company dropdown — "None" first, then all companies
+  const noneOpt = document.createElement('option');
+  noneOpt.value = '';
+  noneOpt.textContent = 'None';
+  company2Select.appendChild(noneOpt);
+  [BENCHMARK, ...companies].forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c;
+    opt.textContent = c;
+    company2Select.appendChild(opt);
+  });
+
+  function getIndices(periodLabel) {
+    const p = PERIODS.find(x => x.label === periodLabel);
+    return data.dates.reduce((acc, d, i) => {
+      if (d >= p.start && d <= p.end) acc.push(i);
+      return acc;
+    }, []);
+  }
+
+  function indexedGrowth(company, indices) {
+    const prices = indices.map(i => data.prices[company][i]);
+    const base = prices[0];
+    return prices.map(p => base != null && p != null ? ((p - base) / base) * 100 : null);
+  }
+
+  const COMPANY_COLORS = ['#3b4fd8', '#f59e0b', '#10b981'];
+
+  function makeCompanyDs(company, indices, colorIdx) {
+    return {
+      label: company,
+      data: indexedGrowth(company, indices),
+      borderColor: COMPANY_COLORS[colorIdx],
+      backgroundColor: COMPANY_COLORS[colorIdx],
+      borderWidth: 2,
+      pointRadius: 0,
+      tension: 0.3,
+      _prices: indices.map(i => data.prices[company][i]),
+    };
+  }
+
+  function buildChartData(periodLabel, company1, company2) {
+    const indices  = getIndices(periodLabel);
+    const labels   = indices.map(i => data.dates[i]);
+    const selected = [company1, company2].filter(Boolean);
+
+    // If only the benchmark is selected (solo), show it as primary blue
+    if (selected.length === 1 && selected[0] === BENCHMARK) {
+      return { labels, datasets: [makeCompanyDs(BENCHMARK, indices, 0)] };
+    }
+
+    // Determine if benchmark needs to appear as a dashed reference
+    const nonBenchmark = selected.filter(c => c !== BENCHMARK);
+    const needsBenchmark = selected.includes(BENCHMARK) || nonBenchmark.length > 0;
+
+    const datasets = [];
+
+    if (nonBenchmark.length > 0) {
+      // Benchmark as dashed grey reference
+      datasets.push({
+        label: BENCHMARK,
+        data: indexedGrowth(BENCHMARK, indices),
+        borderColor: '#cbd5e1',
+        backgroundColor: '#cbd5e1',
+        borderWidth: 1.5,
+        borderDash: [4, 3],
+        pointRadius: 0,
+        tension: 0.3,
+        _prices: indices.map(i => data.prices[BENCHMARK][i]),
+      });
+      nonBenchmark.forEach((c, i) => datasets.push(makeCompanyDs(c, indices, i)));
+    } else {
+      // Both selected are benchmark (shouldn't normally happen) — just show one
+      datasets.push(makeCompanyDs(BENCHMARK, indices, 0));
+    }
+
+    return { labels, datasets };
+  }
+
+  const initial = buildChartData('Q1 2026', BENCHMARK, '');
+  const ctx = document.getElementById('caplight-growth-chart').getContext('2d');
+  const chart = new Chart(ctx, {
+    type: 'line',
+    data: { labels: initial.labels, datasets: initial.datasets },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#64748b', boxWidth: 12, font: { size: 11 } } },
+        tooltip: {
+          backgroundColor: '#fff', borderColor: '#e2e8f0', borderWidth: 1,
+          titleColor: '#0f172a', bodyColor: '#64748b',
+          callbacks: {
+            label: item => {
+              const ds = item.chart.data.datasets[item.datasetIndex];
+              const price = ds._prices ? ds._prices[item.dataIndex] : null;
+              const priceStr = price != null ? `  ($${price.toFixed(2)}/share)` : '';
+              return ` ${ds.label}: ${item.parsed.y.toFixed(1)}%${priceStr}`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: { ticks: { color: '#64748b', maxTicksLimit: 12, maxRotation: 45 }, grid: { color: CHART_DEFAULTS.gridColor } },
+        y: {
+          ticks: { color: '#64748b', callback: v => v.toFixed(0) + '%' },
+          grid: { color: CHART_DEFAULTS.gridColor },
+        },
+      },
+    },
+  });
+
+  updateLogoBar(BENCHMARK, '');
+
+  function refresh() {
+    const { labels, datasets } = buildChartData(periodSelect.value, companySelect.value, company2Select.value);
+    chart.data.labels   = labels;
+    chart.data.datasets = datasets;
+    chart.update();
+    updateLogoBar(companySelect.value, company2Select.value);
+  }
+
+  periodSelect.addEventListener('change', refresh);
+  companySelect.addEventListener('change', refresh);
+  company2Select.addEventListener('change', refresh);
+}
+
+function renderCaplightTrades(data) {
+  const last = data.quarters.length - 1;
+  const prev = last - 1;
+
+  const tradesQ1  = data.trades[last];
+  const tradesPrev = data.trades[prev];
+  const volQ1   = data.volume[last];
+  const volPrev = data.volume[prev];
+
+  const fmtVol = v => '$' + (v / 1e6).toFixed(0) + 'M';
+
+  const stats = [
+    { label: 'Q1 2026 Closed Trades', value: tradesQ1.toLocaleString(), delta: calcQoQ(tradesQ1, tradesPrev) },
+    { label: 'Q1 2026 Transaction Volume', value: fmtVol(volQ1), delta: calcQoQ(volQ1, volPrev) },
+  ];
+
+  document.getElementById('caplight-stats').innerHTML = stats.map(s => {
+    const pct = parseFloat(s.delta);
+    const cls = isNaN(pct) ? 'neutral' : pct >= 0 ? 'positive' : 'negative';
+    return `
+      <div class="stat-card">
+        <div class="label">${s.label}</div>
+        <div class="value">${s.value}</div>
+        <div class="delta ${cls}">QoQ: ${s.delta}</div>
+      </div>`;
+  }).join('');
+
+  const ctx = document.getElementById('caplight-trades-chart').getContext('2d');
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: data.quarters,
+      datasets: [
+        {
+          label: 'Closed Trades (#)',
+          data: data.trades,
+          backgroundColor: '#3b4fd8',
+          borderRadius: 3,
+          yAxisID: 'yTrades',
+          order: 2,
+        },
+        {
+          type: 'line',
+          label: 'Volume ($M)',
+          data: data.volume.map(v => v / 1e6),
+          borderColor: '#f59e0b',
+          backgroundColor: '#f59e0b',
+          pointBackgroundColor: '#f59e0b',
+          borderWidth: 2,
+          pointRadius: 3,
+          tension: 0.3,
+          yAxisID: 'yVol',
+          order: 1,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#64748b', boxWidth: 12, boxHeight: 12, usePointStyle: false } },
+        tooltip: { backgroundColor: '#1a1d27', borderColor: '#2d3148', borderWidth: 1, titleColor: '#e2e8f0', bodyColor: '#94a3b8' },
+      },
+      scales: {
+        x: { ticks: { color: '#64748b' }, grid: { color: CHART_DEFAULTS.gridColor } },
+        yTrades: {
+          type: 'linear', position: 'left',
+          title: { display: true, text: 'Closed Trades (#)', color: '#64748b', font: { size: 11 } },
+          ticks: { color: '#64748b' },
+          grid: { color: CHART_DEFAULTS.gridColor },
+        },
+        yVol: {
+          type: 'linear', position: 'right',
+          title: { display: true, text: 'Volume ($M)', color: '#64748b', font: { size: 11 } },
+          ticks: { color: '#64748b', callback: v => '$' + v.toFixed(0) + 'M' },
+          grid: { drawOnChartArea: false },
+        },
+      },
+    },
+  });
+}
+
+// ── Bootstrap ──────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
